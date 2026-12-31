@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>웨이팅</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none'%3E%3Crect x='27' y='11' width='10' height='5' rx='2.5' fill='%231d4ed8'/%3E%3Crect x='30.5' y='14' width='3' height='7' rx='1.5' fill='%231d4ed8'/%3E%3Cpath d='M10 47C10 31.5 19.8 20 32 20C44.2 20 54 31.5 54 47Z' fill='%232563eb'/%3E%3Cpath d='M19 34C20.5 28.5 24 25.8 28 25.2' stroke='%23dbeafe' stroke-width='2.8' stroke-linecap='round'/%3E%3Crect x='6' y='46' width='52' height='8' rx='4' fill='%231d4ed8'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <style>
+    :root {
+      --background: #f4f6fa;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --success: #16a34a;
+      --error: #dc2626;
+      --blue-fill: #2563eb;
+      --blue-hover: #1d4ed8;
+      --blue-ink: #ffffff;
+      --blue-text: #1d4ed8;
+      --blue-soft: rgba(37, 99, 235, 0.09);
+      --blue-soft-strong: rgba(37, 99, 235, 0.15);
+      --surface-muted: rgba(15, 23, 42, 0.055);
+      --surface-subtle: rgba(15, 23, 42, 0.035);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --card: #131c31;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --success: #22c55e;
+        --error: #f87171;
+        --blue-text: #60a5fa;
+        --blue-soft: rgba(59, 130, 246, 0.16);
+        --blue-soft-strong: rgba(59, 130, 246, 0.24);
+        --surface-muted: rgba(241, 245, 249, 0.07);
+        --surface-subtle: rgba(241, 245, 249, 0.04);
+      }
+    }
+
+    body, .waiting-app, button, input {
+      font-family: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .surface-card {
+      background-color: var(--card);
+    }
+    .surface-muted {
+      background-color: var(--surface-muted);
+    }
+    .surface-subtle {
+      background-color: var(--surface-subtle);
+    }
+    .blue-fill {
+      background-color: var(--blue-fill);
+      color: var(--blue-ink);
+    }
+    .blue-fill:hover:not(:disabled) {
+      background-color: var(--blue-hover);
+    }
+    .blue-soft {
+      background-color: var(--blue-soft);
+    }
+    .blue-soft-btn {
+      background-color: var(--blue-soft-strong);
+      color: var(--blue-text);
+    }
+    .blue-soft-btn:hover:not(:disabled) {
+      background-color: var(--blue-soft);
+    }
+    .blue-text {
+      color: var(--blue-text);
+    }
+    .cta-shadow {
+      box-shadow: 0 12px 28px -12px rgba(37, 99, 235, 0.58);
+    }
+    .btn-success {
+      background-color: var(--success);
+      color: var(--blue-ink);
+    }
+    .modal-backdrop {
+      background-color: color-mix(in srgb, var(--background) 70%, transparent);
+      backdrop-filter: blur(8px);
+    }
+    .btn-tap {
+      transition: opacity 0.14s ease, transform 0.12s ease, background-color 0.16s ease;
+    }
+    .btn-tap:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .row-transition {
+      transition: background-color 0.18s ease;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="waiting-app w-full min-h-screen lg:h-screen lg:min-h-[640px] lg:overflow-hidden flex flex-col">
+
+    <!-- Full-Width Top Bar -->
+    <header class="w-full px-5 sm:px-8 lg:px-10 pt-5 lg:pt-7 pb-4 flex flex-wrap items-center justify-between gap-4 shrink-0">
+      <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
+        <!-- Minimal Flat Bell & Ticket Illustration -->
+        <svg viewBox="0 0 112 84" class="w-14 sm:w-16 h-auto shrink-0" fill="none" aria-hidden="true">
+          <circle cx="88" cy="18" r="3" fill="#93c5fd" />
+          <path d="M18 22L22 22M20 20L20 24" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" />
+          <rect x="14" y="68" width="84" height="4" rx="2" fill="#3b82f6" fill-opacity="0.18" />
+          <g transform="rotate(-7 38 46)">
+            <rect x="20" y="23" width="35" height="43" rx="8" fill="#dbeafe" />
+            <rect x="26" y="32" width="16" height="4.5" rx="2.2" fill="#2563eb" />
+            <rect x="26" y="42" width="22" height="3" rx="1.5" fill="#93c5fd" />
+            <rect x="26" y="49" width="16" height="3" rx="1.5" fill="#93c5fd" fill-opacity="0.7" />
+          </g>
+          <rect x="68" y="26" width="10" height="5" rx="2.5" fill="#1d4ed8" />
+          <rect x="71.5" y="29" width="3" height="7" rx="1.5" fill="#1d4ed8" />
+          <path d="M50 61C50 45.5 60 34 73 34C86 34 96 45.5 96 61Z" fill="#2563eb" />
+          <path d="M59 48C60.5 42.5 64 39.8 68 39.2" stroke="#dbeafe" stroke-width="2.6" stroke-linecap="round" />
+          <rect x="46" y="60" width="54" height="8" rx="4" fill="#1d4ed8" />
+        </svg>
+        <div class="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 min-w-0">
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight">웨이팅</h1>
+          <div id="status-line" class="text-sm sm:text-base font-semibold tabular-nums blue-text whitespace-nowrap">대기 0팀</div>
+        </div>
+      </div>
+
+      <!-- Minimal Borderless BGM Bar -->
+      <div class="surface-card rounded-2xl px-3.5 py-2.5 flex items-center gap-3 max-w-full" aria-label="배경음악">
+        <audio id="bgm-audio" loop></audio>
+        <input id="bgm-file-input" type="file" accept="audio/*" class="hidden" />
+
+        <div class="flex items-center gap-2 min-w-0">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 blue-text" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+          <span id="bgm-title" class="text-xs font-semibold truncate max-w-[140px] sm:max-w-[200px]">배경음악</span>
+        </div>
+
+        <div id="bgm-idle-controls" class="flex items-center gap-1.5 shrink-0">
+          <button id="bgm-pick-btn" type="button" class="btn-tap blue-soft-btn px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">파일 선택</button>
+          <a id="bgm-source-link" href="https://www.flowmusic.app/song/de2c715d-8623-4fa1-b2a2-26d6218d20eb" target="_blank" rel="noopener noreferrer" class="btn-tap surface-muted px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--foreground)] whitespace-nowrap">Flow Music</a>
+        </div>
+
+        <div id="bgm-player-controls" class="hidden flex items-center gap-1.5 shrink-0">
+          <button id="bgm-play-btn" type="button" class="btn-tap blue-fill px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">재생</button>
+          <input id="bgm-volume" type="range" min="0" max="1" step="0.05" value="0.45" aria-label="볼륨" class="w-16 sm:w-20 accent-[#2563eb] cursor-pointer" />
+          <button id="bgm-change-btn" type="button" class="btn-tap surface-muted px-2 py-1.5 rounded-lg text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap">변경</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Full-Viewport Split Workspace -->
+    <main class="flex-1 w-full px-5 sm:px-8 lg:px-10 pb-6 lg:pb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 min-h-0">
+
+      <!-- Left Pane: Menu Selection & Register -->
+      <section class="lg:col-span-5 flex flex-col gap-4 min-h-0">
+        <div class="flex items-baseline justify-between gap-2 px-1 shrink-0">
+          <h2 class="text-sm lg:text-base font-bold text-[var(--muted-foreground)]">메뉴</h2>
+          <span id="reg-qty-summary" class="text-xs lg:text-sm font-semibold tabular-nums blue-text truncate"></span>
+        </div>
+
+        <div id="menu-rows" class="flex-1 flex flex-col gap-3.5 min-h-0"></div>
+
+        <p id="err-menu" class="hidden px-1 text-xs lg:text-sm font-semibold text-[var(--error)] shrink-0">메뉴를 선택해 주세요</p>
+
+        <button id="submit-waiting-btn" type="button" class="btn-tap blue-fill cta-shadow w-full py-4 lg:py-5 rounded-2xl text-base lg:text-lg font-bold shrink-0">
+          웨이팅 등록
+        </button>
+      </section>
+
+      <!-- Right Pane: Calling Spotlight & Waiting Queue Grid -->
+      <section class="lg:col-span-7 flex flex-col gap-4 min-h-0">
+        <div class="flex items-center justify-between gap-3 px-1 shrink-0">
+          <div class="flex items-baseline gap-2.5">
+            <h2 class="text-sm lg:text-base font-bold text-[var(--muted-foreground)]">대기 목록</h2>
+            <span id="queue-count" class="text-sm lg:text-base font-bold tabular-nums blue-text">0</span>
+          </div>
+
+          <div class="shrink-0">
+            <button id="reset-ask-btn" type="button" class="btn-tap text-xs lg:text-sm font-medium text-[var(--muted-foreground)] hover:text-[var(--error)]">초기화</button>
+            <div id="reset-confirm-group" class="hidden inline-flex items-center gap-3 text-xs lg:text-sm">
+              <span class="text-[var(--error)] font-semibold">초기화?</span>
+              <button id="reset-cancel-btn" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">취소</button>
+              <button id="reset-yes-btn" type="button" class="font-bold text-[var(--error)] hover:opacity-80">확인</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="calling-spotlight" class="hidden shrink-0"></div>
+
+        <div id="queue-list" class="flex-1 overflow-y-auto min-h-0 pr-0.5"></div>
+      </section>
+
+    </main>
+
+    <!-- Confirmation Modal (Borderless Elevated) -->
+    <div id="ticket-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-5 modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ticket-modal-num">
+      <div class="surface-card w-full max-w-sm rounded-3xl p-8 text-center space-y-5 shadow-2xl">
+        <div class="flex justify-center">
+          <svg viewBox="0 0 80 64" class="w-20 h-auto" fill="none" aria-hidden="true">
+            <path d="M16 18L20 15" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M64 18L60 15" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="40" cy="9" r="2.2" fill="#93c5fd" />
+            <rect x="35" y="15" width="10" height="4.5" rx="2.2" fill="#1d4ed8" />
+            <rect x="38.5" y="18" width="3" height="6" rx="1.5" fill="#1d4ed8" />
+            <path d="M18 49C18 34 27 23 40 23C53 23 62 34 62 49Z" fill="#2563eb" />
+            <path d="M27.5 36.5C29 31.5 32 29 35.5 28.5" stroke="#dbeafe" stroke-width="2.6" stroke-linecap="round" />
+            <rect x="14" y="48" width="52" height="7.5" rx="3.7" fill="#1d4ed8" />
+          </svg>
+        </div>
+
+        <div class="space-y-1.5">
+          <div id="ticket-modal-num" class="text-5xl sm:text-6xl font-bold tracking-tight tabular-nums blue-text">#001</div>
+          <div id="ticket-modal-menu" class="text-base font-semibold pt-1 tabular-nums"></div>
+          <div id="ticket-modal-ahead" class="text-xs sm:text-sm font-medium text-[var(--muted-foreground)] tabular-nums">앞 대기 0팀</div>
+        </div>
+
+        <button id="ticket-modal-close" type="button" class="btn-tap blue-fill w-full py-3.5 rounded-2xl text-base font-bold">
+          확인
+        </button>
+      </div>
+    </div>
+
+    <!-- Borderless Toast -->
+    <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-xs flex flex-col items-center gap-2"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'waiting_menu_minimal_v1';
+      var MAX_QTY = 20;
+
+      var MENU_ITEMS = [
+        { key: 'strawberry', label: '딸기' },
+        { key: 'shine', label: '샤인머스캣' },
+        { key: 'icetea', label: '아이스티' }
+      ];
+
+      var MENU_SVG = {
+        strawberry:
+          '<svg viewBox="0 0 56 56" class="w-14 h-14 lg:w-20 lg:h-20 shrink-0" fill="none" aria-hidden="true">' +
+            '<rect x="2" y="2" width="52" height="52" rx="16" fill="#dbeafe" fill-opacity="0.72" />' +
+            '<ellipse cx="28" cy="43.5" rx="17" ry="4.5" fill="#93c5fd" />' +
+            '<path d="M13.5 38C13.5 27.5 19.5 22.5 28 22.5C36.5 22.5 42.5 27.5 42.5 38C42.5 41.5 36.5 43.5 28 43.5C19.5 43.5 13.5 41.5 13.5 38Z" fill="#f8fafc" />' +
+            '<path d="M28 11C33.5 11 36.8 15.5 35.6 20.6C34.5 25 31 28 28 28C25 28 21.5 25 20.4 20.6C19.2 15.5 22.5 11 28 11Z" fill="#f43f5e" />' +
+            '<circle cx="25.2" cy="18.2" r="1" fill="#ffe4e6" />' +
+            '<circle cx="30.8" cy="18.2" r="1" fill="#ffe4e6" />' +
+            '<circle cx="28" cy="22.4" r="1" fill="#ffe4e6" />' +
+            '<path d="M28 11L25 8M28 11L31 8M28 11L28 7" stroke="#16a34a" stroke-width="1.8" stroke-linecap="round" />' +
+            '<path d="M23.2 11.4C25.2 14.2 30.8 14.2 32.8 11.4Z" fill="#22c55e" />' +
+          '</svg>',
+        shine:
+          '<svg viewBox="0 0 56 56" class="w-14 h-14 lg:w-20 lg:h-20 shrink-0" fill="none" aria-hidden="true">' +
+            '<rect x="2" y="2" width="52" height="52" rx="16" fill="#dbeafe" fill-opacity="0.72" />' +
+            '<ellipse cx="28" cy="43.5" rx="17" ry="4.5" fill="#93c5fd" />' +
+            '<path d="M13.5 38C13.5 27.5 19.5 22.5 28 22.5C36.5 22.5 42.5 27.5 42.5 38C42.5 41.5 36.5 43.5 28 43.5C19.5 43.5 13.5 41.5 13.5 38Z" fill="#f8fafc" />' +
+            '<circle cx="22.8" cy="21" r="6.3" fill="#84cc16" />' +
+            '<circle cx="33.2" cy="21" r="6.3" fill="#a3e635" />' +
+            '<circle cx="28" cy="14.5" r="5.7" fill="#bef264" />' +
+            '<circle cx="21" cy="18.8" r="1.5" fill="#f7fee7" />' +
+            '<circle cx="31.5" cy="18.8" r="1.5" fill="#f7fee7" />' +
+            '<circle cx="26.4" cy="12.5" r="1.4" fill="#f7fee7" />' +
+            '<path d="M29 9.5C32.8 6.8 36.5 8.2 37 12C33.2 12.6 30.2 11.8 29 9.5Z" fill="#22c55e" />' +
+          '</svg>',
+        icetea:
+          '<svg viewBox="0 0 56 56" class="w-14 h-14 lg:w-20 lg:h-20 shrink-0" fill="none" aria-hidden="true">' +
+            '<rect x="2" y="2" width="52" height="52" rx="16" fill="#dbeafe" fill-opacity="0.72" />' +
+            '<path d="M31 24L36.5 8" stroke="#2563eb" stroke-width="3" stroke-linecap="round" />' +
+            '<path d="M17 17.5H39L36.1 44.5C35.9 46.2 34.5 47.4 32.8 47.4H23.2C21.5 47.4 20.1 46.2 19.9 44.5L17 17.5Z" fill="#f8fafc" />' +
+            '<path d="M18.4 24.5H37.6L35.4 43.8C35.3 44.9 34.4 45.7 33.3 45.7H22.7C21.6 45.7 20.7 44.9 20.6 43.8L18.4 24.5Z" fill="#f59e0b" />' +
+            '<rect x="21.5" y="28" width="6.5" height="6.5" rx="1.6" transform="rotate(-12 21.5 28)" fill="#fef3c7" fill-opacity="0.92" />' +
+            '<rect x="28.5" y="34.5" width="6" height="6" rx="1.5" transform="rotate(14 28.5 34.5)" fill="#fef3c7" fill-opacity="0.88" />' +
+            '<path d="M19.5 18C19.5 13.5 23.2 11.5 27 14.2" fill="#facc15" />' +
+          '</svg>'
+      };
+
+      var EMPTY_SVG =
+        '<svg viewBox="0 0 88 56" class="w-24 lg:w-28 h-auto" fill="none" aria-hidden="true">' +
+          '<ellipse cx="44" cy="44" rx="30" ry="6.5" fill="#dbeafe" />' +
+          '<g transform="rotate(-5 44 26)">' +
+            '<rect x="29" y="12" width="30" height="28" rx="7" fill="#93c5fd" fill-opacity="0.45" />' +
+            '<rect x="35" y="21" width="18" height="3.5" rx="1.7" fill="#3b82f6" />' +
+            '<rect x="35" y="28" width="12" height="3" rx="1.5" fill="#60a5fa" />' +
+          '</g>' +
+          '<circle cx="68" cy="14" r="2.2" fill="#93c5fd" />' +
+        '</svg>';
+
+      var ui = {
+        qty: { strawberry: 0, shine: 0, icetea: 0 },
+        confirmReset: false
+      };
+
+      var audioCtx = null;
+      var state = loadState();
+
+      function createSeedState() {
+        return {
+          nextNumber: 4,
+          entries: [
+            { id: 'w-1', number: 1, items: { strawberry: 2, shine: 0, icetea: 1 }, status: 'calling' },
+            { id: 'w-2', number: 2, items: { strawberry: 0, shine: 2, icetea: 0 }, status: 'waiting' },
+            { id: 'w-3', number: 3, items: { strawberry: 1, shine: 1, icetea: 1 }, status: 'waiting' }
+          ]
+        };
+      }
+
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createSeedState();
+          var parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.entries)) return createSeedState();
+          return {
+            nextNumber: Math.max(1, parseInt(parsed.nextNumber, 10) || 1),
+            entries: parsed.entries
+              .filter(function (e) { return e && (e.status === 'waiting' || e.status === 'calling'); })
+              .map(function (e) {
+                return {
+                  id: String(e.id || ('w-' + Math.random())),
+                  number: Math.max(1, parseInt(e.number, 10) || 1),
+                  items: {
+                    strawberry: (e.items && parseInt(e.items.strawberry, 10)) || 0,
+                    shine: (e.items && parseInt(e.items.shine, 10)) || 0,
+                    icetea: (e.items && parseInt(e.items.icetea, 10)) || 0
+                  },
+                  status: e.status === 'calling' ? 'calling' : 'waiting'
+                };
+              })
+          };
+        } catch (e) {
+          return createSeedState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // ignore storage quota errors
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function fmtNum(num) {
+        return '#' + String(parseInt(num, 10) || 0).padStart(3, '0');
+      }
+
+      function totalSelected(items) {
+        return MENU_ITEMS.reduce(function (sum, m) {
+          return sum + ((items && parseInt(items[m.key], 10)) || 0);
+        }, 0);
+      }
+
+      function fmtOrder(items) {
+        var parts = [];
+        MENU_ITEMS.forEach(function (m) {
+          var count = items && items[m.key] ? parseInt(items[m.key], 10) : 0;
+          if (count > 0) parts.push(m.label + ' ' + count);
+        });
+        return parts.join(' · ');
+      }
+
+      function playChime() {
+        try {
+          var Ctor = window.AudioContext || window.webkitAudioContext;
+          if (!Ctor) return;
+          if (!audioCtx) audioCtx = new Ctor();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          var now = audioCtx.currentTime;
+          [1046.5, 1318.51].forEach(function (freq, idx) {
+            var osc = audioCtx.createOscillator();
+            var gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.14 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.55);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.14);
+            osc.stop(now + idx * 0.14 + 0.6);
+          });
+        } catch (e) {
+          // ignore audio block
+        }
+      }
+
+      function toast(msg) {
+        var box = document.getElementById('toast-box');
+        if (!box) return;
+        var el = document.createElement('div');
+        el.className = 'surface-card px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-center shadow-lg transition-opacity duration-200 blue-text';
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(function () {
+          el.style.opacity = '0';
+          setTimeout(function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }, 220);
+        }, 1900);
+      }
+
+      function getCalling() {
+        return state.entries
+          .filter(function (e) { return e.status === 'calling'; })
+          .sort(function (a, b) { return a.number - b.number; });
+      }
+
+      function getWaiting() {
+        return state.entries
+          .filter(function (e) { return e.status === 'waiting'; })
+          .sort(function (a, b) { return a.number - b.number; });
+      }
+
+      function render() {
+        var calling = getCalling();
+        var waiting = getWaiting();
+        var totalActive = calling.length + waiting.length;
+
+        var statusText = '대기 ' + waiting.length + '팀';
+        if (calling.length > 0) {
+          statusText += ' · 호출 ' + fmtNum(calling[0].number);
+        }
+        document.getElementById('status-line').textContent = statusText;
+        document.getElementById('reg-qty-summary').textContent = fmtOrder(ui.qty);
+
+        document.getElementById('menu-rows').innerHTML = MENU_ITEMS.map(function (m) {
+          var q = ui.qty[m.key] || 0;
+          var rowBg = q > 0 ? 'blue-soft' : 'surface-card';
+          var countCls = q > 0 ? 'blue-text font-bold' : 'text-[var(--muted-foreground)] font-medium';
+          var plusCls = q > 0 ? 'blue-fill' : 'surface-muted text-[var(--foreground)]';
+
+          return '<div class="row-transition lg:flex-1 rounded-3xl p-4 lg:px-6 lg:py-5 flex items-center justify-between gap-4 ' + rowBg + '">' +
+            '<div class="flex items-center gap-4 lg:gap-5 min-w-0">' +
+              MENU_SVG[m.key] +
+              '<span class="text-base sm:text-lg lg:text-2xl font-bold truncate">' + escapeHtml(m.label) + '</span>' +
+            '</div>' +
+            '<div class="surface-subtle rounded-xl p-1.5 flex items-center gap-1.5 shrink-0">' +
+              '<button type="button" data-qty-btn="' + m.key + '" data-delta="-1" class="btn-tap surface-card w-9 h-9 lg:w-11 lg:h-11 rounded-lg text-lg font-semibold leading-none flex items-center justify-center disabled:opacity-30"' + (q <= 0 ? ' disabled' : '') + ' aria-label="' + escapeHtml(m.label) + ' 빼기">−</button>' +
+              '<span class="w-8 lg:w-10 text-center text-base lg:text-lg tabular-nums ' + countCls + '">' + q + '</span>' +
+              '<button type="button" data-qty-btn="' + m.key + '" data-delta="1" class="btn-tap w-9 h-9 lg:w-11 lg:h-11 rounded-lg text-lg font-semibold leading-none flex items-center justify-center disabled:opacity-30 ' + plusCls + '"' + (q >= MAX_QTY ? ' disabled' : '') + ' aria-label="' + escapeHtml(m.label) + ' 추가">+</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+
+        document.getElementById('queue-count').textContent = String(totalActive);
+        document.getElementById('reset-ask-btn').classList.toggle('hidden', ui.confirmReset || totalActive === 0);
+        document.getElementById('reset-confirm-group').classList.toggle('hidden', !ui.confirmReset);
+
+        var spotlightEl = document.getElementById('calling-spotlight');
+        var listEl = document.getElementById('queue-list');
+
+        if (totalActive === 0) {
+          spotlightEl.classList.add('hidden');
+          spotlightEl.innerHTML = '';
+          listEl.innerHTML = '<div class="surface-card rounded-3xl h-full min-h-[220px] px-6 py-10 flex flex-col items-center justify-center gap-3 text-center">' +
+            EMPTY_SVG +
+            '<div class="text-base font-semibold text-[var(--muted-foreground)]">대기 없음</div>' +
+          '</div>';
+          return;
+        }
+
+        if (calling.length > 0) {
+          spotlightEl.classList.remove('hidden');
+          spotlightEl.innerHTML = '<div class="blue-soft rounded-3xl p-5 lg:p-7 space-y-5">' +
+            calling.map(function (e, idx) {
+              var dividerSpace = idx > 0 ? 'pt-4' : '';
+              return '<div class="flex flex-wrap items-center justify-between gap-4 ' + dividerSpace + '">' +
+                '<div class="min-w-0 space-y-1">' +
+                  '<div class="text-xs lg:text-sm font-bold blue-text">호출 중</div>' +
+                  '<div class="text-4xl lg:text-5xl xl:text-6xl font-bold tracking-tight tabular-nums leading-none blue-text">' + fmtNum(e.number) + '</div>' +
+                  '<div class="text-sm lg:text-base font-semibold text-[var(--foreground)] tabular-nums pt-1">' + escapeHtml(fmtOrder(e.items)) + '</div>' +
+                '</div>' +
+                '<div class="flex items-center gap-2 shrink-0">' +
+                  '<button type="button" data-action="done" data-id="' + escapeHtml(e.id) + '" class="btn-tap btn-success px-4 lg:px-5 py-2.5 lg:py-3 rounded-xl text-sm font-bold hover:opacity-90">완료</button>' +
+                  '<button type="button" data-action="recall" data-id="' + escapeHtml(e.id) + '" class="btn-tap blue-soft-btn px-4 lg:px-5 py-2.5 lg:py-3 rounded-xl text-sm font-bold">재호출</button>' +
+                '</div>' +
+              '</div>';
+            }).join('') +
+          '</div>';
+        } else {
+          spotlightEl.classList.add('hidden');
+          spotlightEl.innerHTML = '';
+        }
+
+        if (waiting.length === 0) {
+          listEl.innerHTML = '<div class="surface-card rounded-3xl h-full min-h-[160px] px-6 py-8 flex flex-col items-center justify-center gap-2.5 text-center">' +
+            EMPTY_SVG +
+            '<div class="text-sm font-semibold text-[var(--muted-foreground)]">대기 없음</div>' +
+          '</div>';
+          return;
+        }
+
+        listEl.innerHTML = '<div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5 content-start">' +
+          waiting.map(function (e) {
+            return '<article class="surface-card row-transition rounded-2xl p-4 lg:p-5 flex items-center justify-between gap-3">' +
+              '<div class="min-w-0 space-y-1">' +
+                '<div class="text-xl lg:text-2xl font-bold tabular-nums leading-tight">' + fmtNum(e.number) + '</div>' +
+                '<div class="text-xs lg:text-sm font-medium text-[var(--muted-foreground)] truncate tabular-nums">' + escapeHtml(fmtOrder(e.items)) + '</div>' +
+              '</div>' +
+              '<div class="flex items-center gap-2 shrink-0">' +
+                '<button type="button" data-action="call" data-id="' + escapeHtml(e.id) + '" class="btn-tap blue-fill px-4 py-2.5 rounded-xl text-xs lg:text-sm font-bold">호출</button>' +
+                '<button type="button" data-action="remove" data-id="' + escapeHtml(e.id) + '" class="btn-tap surface-muted w-9 h-9 lg:w-10 lg:h-10 rounded-xl text-base font-semibold text-[var(--muted-foreground)] hover:text-[var(--error)] flex items-center justify-center" aria-label="삭제">×</button>' +
+              '</div>' +
+            '</article>';
+          }).join('') +
+        '</div>';
+      }
+
+      function handleQueueAction(e) {
+        var btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        var action = btn.getAttribute('data-action');
+        var id = btn.getAttribute('data-id');
+        var idx = state.entries.findIndex(function (x) { return x.id === id; });
+        if (idx < 0) return;
+        var entry = state.entries[idx];
+        var ticket = fmtNum(entry.number);
+
+        if (action === 'call') {
+          entry.status = 'calling';
+          playChime();
+          toast(ticket + ' 호출');
+        } else if (action === 'recall') {
+          playChime();
+          toast(ticket + ' 재호출');
+        } else if (action === 'done') {
+          state.entries.splice(idx, 1);
+          toast(ticket + ' 완료');
+        } else if (action === 'remove') {
+          state.entries.splice(idx, 1);
+          toast(ticket + ' 삭제');
+        }
+        saveState();
+        render();
+      }
+
+      function bindEvents() {
+        document.getElementById('menu-rows').addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-qty-btn]');
+          if (!btn || btn.disabled) return;
+          var key = btn.getAttribute('data-qty-btn');
+          var delta = parseInt(btn.getAttribute('data-delta'), 10);
+          ui.qty[key] = Math.min(MAX_QTY, Math.max(0, (ui.qty[key] || 0) + delta));
+          document.getElementById('err-menu').classList.add('hidden');
+          render();
+        });
+
+        document.getElementById('submit-waiting-btn').addEventListener('click', function () {
+          var errEl = document.getElementById('err-menu');
+          if (totalSelected(ui.qty) === 0) {
+            errEl.classList.remove('hidden');
+            return;
+          }
+          errEl.classList.add('hidden');
+
+          var ahead = getWaiting().length;
+          var entry = {
+            id: 'w-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+            number: state.nextNumber++,
+            items: {
+              strawberry: ui.qty.strawberry || 0,
+              shine: ui.qty.shine || 0,
+              icetea: ui.qty.icetea || 0
+            },
+            status: 'waiting'
+          };
+          state.entries.push(entry);
+          ui.qty = { strawberry: 0, shine: 0, icetea: 0 };
+          ui.confirmReset = false;
+          saveState();
+          render();
+
+          document.getElementById('ticket-modal-num').textContent = fmtNum(entry.number);
+          document.getElementById('ticket-modal-menu').textContent = fmtOrder(entry.items);
+          document.getElementById('ticket-modal-ahead').textContent = '앞 대기 ' + ahead + '팀';
+          document.getElementById('ticket-modal').classList.remove('hidden');
+          toast(fmtNum(entry.number) + ' 등록');
+        });
+
+        document.getElementById('ticket-modal-close').addEventListener('click', function () {
+          document.getElementById('ticket-modal').classList.add('hidden');
+        });
+        document.getElementById('ticket-modal').addEventListener('click', function (e) {
+          if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden');
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            document.getElementById('ticket-modal').classList.add('hidden');
+          }
+        });
+
+        document.getElementById('reset-ask-btn').addEventListener('click', function () {
+          ui.confirmReset = true;
+          render();
+        });
+        document.getElementById('reset-cancel-btn').addEventListener('click', function () {
+          ui.confirmReset = false;
+          render();
+        });
+        document.getElementById('reset-yes-btn').addEventListener('click', function () {
+          state.entries = [];
+          state.nextNumber = 1;
+          ui.confirmReset = false;
+          saveState();
+          render();
+          toast('초기화 완료');
+        });
+
+        document.getElementById('calling-spotlight').addEventListener('click', handleQueueAction);
+        document.getElementById('queue-list').addEventListener('click', handleQueueAction);
+      }
+
+      function bindBgm() {
+        var BGM_VOL_KEY = 'waiting_bgm_vol_v1';
+        var audio = document.getElementById('bgm-audio');
+        var fileInput = document.getElementById('bgm-file-input');
+        var titleEl = document.getElementById('bgm-title');
+        var idleControls = document.getElementById('bgm-idle-controls');
+        var playerControls = document.getElementById('bgm-player-controls');
+        var pickBtn = document.getElementById('bgm-pick-btn');
+        var changeBtn = document.getElementById('bgm-change-btn');
+        var playBtn = document.getElementById('bgm-play-btn');
+        var volInput = document.getElementById('bgm-volume');
+        var currentUrl = null;
+
+        try {
+          var savedVol = parseFloat(localStorage.getItem(BGM_VOL_KEY));
+          if (!isNaN(savedVol) && savedVol >= 0 && savedVol <= 1) {
+            volInput.value = String(savedVol);
+            audio.volume = savedVol;
+          } else {
+            audio.volume = 0.45;
+          }
+        } catch (e) {
+          audio.volume = 0.45;
+        }
+
+        function triggerPick() {
+          fileInput.click();
+        }
+
+        pickBtn.addEventListener('click', triggerPick);
+        changeBtn.addEventListener('click', triggerPick);
+
+        fileInput.addEventListener('change', function () {
+          var file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          if (currentUrl) URL.revokeObjectURL(currentUrl);
+          currentUrl = URL.createObjectURL(file);
+          audio.src = currentUrl;
+          var cleanName = file.name.replace(/\.[^/.]+$/, '') || file.name;
+          titleEl.textContent = cleanName;
+          idleControls.classList.add('hidden');
+          playerControls.classList.remove('hidden');
+          audio.play().then(function () {
+            toast('배경음악 재생');
+          }).catch(function () {
+            toast('재생 버튼을 눌러주세요');
+          });
+          fileInput.value = '';
+        });
+
+        playBtn.addEventListener('click', function () {
+          if (!audio.src) return;
+          if (audio.paused) {
+            audio.play().catch(function () {});
+          } else {
+            audio.pause();
+          }
+        });
+
+        audio.addEventListener('play', function () {
+          playBtn.textContent = '일시정지';
+        });
+        audio.addEventListener('pause', function () {
+          playBtn.textContent = '재생';
+        });
+
+        volInput.addEventListener('input', function () {
+          var v = parseFloat(volInput.value);
+          if (isNaN(v)) return;
+          audio.volume = Math.min(1, Math.max(0, v));
+          try {
+            localStorage.setItem(BGM_VOL_KEY, String(audio.volume));
+          } catch (e) {
+            // ignore storage quota errors
+          }
+        });
+      }
+
+      bindEvents();
+      bindBgm();
+      render();
+    })();
+  </script>
+</body>
+</html>
