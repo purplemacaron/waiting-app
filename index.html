@@ -92,7 +92,11 @@
       transform: scale(0.97);
     }
     .row-transition {
-      transition: background-color 0.18s ease;
+      transition: background-color 0.18s ease, opacity 0.18s ease;
+    }
+    .stock-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--blue-fill);
     }
   </style>
 </head>
@@ -157,10 +161,15 @@
 
       <!-- Left Pane: Menu Selection & Register -->
       <section class="lg:col-span-5 flex flex-col gap-4 min-h-0">
-        <div class="flex items-baseline justify-between gap-2 px-1 shrink-0">
-          <h2 class="text-sm lg:text-base font-bold text-[var(--muted-foreground)]">메뉴</h2>
-          <span id="reg-qty-summary" class="text-xs lg:text-sm font-semibold tabular-nums blue-text truncate"></span>
+        <div class="flex items-center justify-between gap-2 px-1 shrink-0">
+          <div class="flex items-baseline gap-2.5 min-w-0">
+            <h2 class="text-sm lg:text-base font-bold text-[var(--muted-foreground)] shrink-0">메뉴</h2>
+            <span id="reg-qty-summary" class="text-xs lg:text-sm font-semibold tabular-nums blue-text truncate"></span>
+          </div>
+          <button id="open-stock-btn" type="button" class="btn-tap surface-muted px-2.5 py-1.5 rounded-lg text-xs font-bold text-[var(--foreground)] shrink-0 whitespace-nowrap">재고</button>
         </div>
+
+        <input id="input-name" type="text" maxlength="16" autocomplete="off" placeholder="이름" aria-label="이름" class="stock-input surface-card w-full px-4 py-3.5 rounded-2xl text-sm lg:text-base font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] shrink-0" />
 
         <div id="menu-rows" class="flex-1 flex flex-col gap-3.5 min-h-0"></div>
 
@@ -171,7 +180,7 @@
         </button>
       </section>
 
-      <!-- Right Pane: Calling Spotlight & Waiting Queue Grid -->
+      <!-- Right Pane: Quantity Check Summary, Calling Spotlight & Waiting Queue Grid -->
       <section class="lg:col-span-7 flex flex-col gap-4 min-h-0">
         <div class="flex items-center justify-between gap-3 px-1 shrink-0">
           <div class="flex items-baseline gap-2.5">
@@ -189,6 +198,9 @@
           </div>
         </div>
 
+        <!-- 3-Column Live Quantity Check Strip -->
+        <div id="qty-summary-strip" class="grid grid-cols-3 gap-2.5 sm:gap-3.5 shrink-0"></div>
+
         <div id="calling-spotlight" class="hidden shrink-0"></div>
 
         <div id="queue-list" class="flex-1 overflow-y-auto min-h-0 pr-0.5"></div>
@@ -196,7 +208,7 @@
 
     </main>
 
-    <!-- Confirmation Modal (Borderless Elevated) -->
+    <!-- Confirmation Modal -->
     <div id="ticket-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-5 modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ticket-modal-num">
       <div class="surface-card w-full max-w-sm rounded-3xl p-8 text-center space-y-5 shadow-2xl">
         <div class="flex justify-center">
@@ -214,7 +226,8 @@
 
         <div class="space-y-1.5">
           <div id="ticket-modal-num" class="text-5xl sm:text-6xl font-bold tracking-tight tabular-nums blue-text">#001</div>
-          <div id="ticket-modal-menu" class="text-base font-semibold pt-1 tabular-nums"></div>
+          <div id="ticket-modal-name" class="hidden text-lg font-bold pt-0.5"></div>
+          <div id="ticket-modal-menu" class="text-base font-semibold pt-0.5 tabular-nums"></div>
           <div id="ticket-modal-ahead" class="text-xs sm:text-sm font-medium text-[var(--muted-foreground)] tabular-nums">앞 대기 0팀</div>
         </div>
 
@@ -222,6 +235,23 @@
           확인
         </button>
       </div>
+    </div>
+
+    <!-- Stock Modal -->
+    <div id="stock-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-5 modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="stock-modal-title">
+      <form id="stock-form" class="surface-card w-full max-w-sm rounded-3xl p-7 space-y-5 shadow-2xl">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="stock-modal-title" class="text-lg font-bold">재고</h2>
+          <button id="stock-clear-btn" type="button" class="btn-tap text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">무제한</button>
+        </div>
+
+        <div id="stock-fields" class="space-y-3"></div>
+
+        <div class="flex items-center gap-2.5 pt-1">
+          <button id="stock-cancel-btn" type="button" class="btn-tap surface-muted flex-1 py-3 rounded-2xl text-sm font-bold text-[var(--foreground)]">취소</button>
+          <button type="submit" class="btn-tap blue-fill flex-1 py-3 rounded-2xl text-sm font-bold">저장</button>
+        </div>
+      </form>
     </div>
 
     <!-- Borderless Toast -->
@@ -279,6 +309,11 @@
           '</svg>'
       };
 
+      var CHECK_ICON =
+        '<svg viewBox="0 0 16 16" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<polyline points="3.5 8.5 6.5 11.5 12.5 4.5"></polyline>' +
+        '</svg>';
+
       var EMPTY_SVG =
         '<svg viewBox="0 0 88 56" class="w-24 lg:w-28 h-auto" fill="none" aria-hidden="true">' +
           '<ellipse cx="44" cy="44" rx="30" ry="6.5" fill="#dbeafe" />' +
@@ -298,13 +333,47 @@
       var audioCtx = null;
       var state = loadState();
 
+      function emptyCounts() {
+        return { strawberry: 0, shine: 0, icetea: 0 };
+      }
+
+      function emptyStock() {
+        return { strawberry: null, shine: null, icetea: null };
+      }
+
+      function normalizeStock(rawStock) {
+        var out = emptyStock();
+        if (!rawStock) return out;
+        MENU_ITEMS.forEach(function (m) {
+          var v = rawStock[m.key];
+          if (v === null || v === undefined || v === '') {
+            out[m.key] = null;
+          } else {
+            var n = parseInt(v, 10);
+            out[m.key] = (!isNaN(n) && n >= 0) ? n : null;
+          }
+        });
+        return out;
+      }
+
+      function normalizeChecked(rawChecked) {
+        var out = { strawberry: false, shine: false, icetea: false };
+        if (!rawChecked) return out;
+        MENU_ITEMS.forEach(function (m) {
+          out[m.key] = Boolean(rawChecked[m.key]);
+        });
+        return out;
+      }
+
       function createSeedState() {
         return {
           nextNumber: 4,
+          sold: emptyCounts(),
+          stock: emptyStock(),
           entries: [
-            { id: 'w-1', number: 1, items: { strawberry: 2, shine: 0, icetea: 1 }, status: 'calling' },
-            { id: 'w-2', number: 2, items: { strawberry: 0, shine: 2, icetea: 0 }, status: 'waiting' },
-            { id: 'w-3', number: 3, items: { strawberry: 1, shine: 1, icetea: 1 }, status: 'waiting' }
+            { id: 'w-1', number: 1, name: '김하은', items: { strawberry: 2, shine: 0, icetea: 1 }, checked: { strawberry: false, shine: false, icetea: false }, status: 'calling' },
+            { id: 'w-2', number: 2, name: '최민재', items: { strawberry: 0, shine: 2, icetea: 0 }, checked: { strawberry: false, shine: false, icetea: false }, status: 'waiting' },
+            { id: 'w-3', number: 3, name: '정유진', items: { strawberry: 1, shine: 1, icetea: 1 }, checked: { strawberry: false, shine: false, icetea: false }, status: 'waiting' }
           ]
         };
       }
@@ -315,19 +384,28 @@
           if (!raw) return createSeedState();
           var parsed = JSON.parse(raw);
           if (!parsed || !Array.isArray(parsed.entries)) return createSeedState();
+          var soldRaw = parsed.sold || {};
           return {
             nextNumber: Math.max(1, parseInt(parsed.nextNumber, 10) || 1),
+            sold: {
+              strawberry: Math.max(0, parseInt(soldRaw.strawberry, 10) || 0),
+              shine: Math.max(0, parseInt(soldRaw.shine, 10) || 0),
+              icetea: Math.max(0, parseInt(soldRaw.icetea, 10) || 0)
+            },
+            stock: normalizeStock(parsed.stock),
             entries: parsed.entries
               .filter(function (e) { return e && (e.status === 'waiting' || e.status === 'calling'); })
               .map(function (e) {
                 return {
                   id: String(e.id || ('w-' + Math.random())),
                   number: Math.max(1, parseInt(e.number, 10) || 1),
+                  name: typeof e.name === 'string' ? e.name.trim() : '',
                   items: {
-                    strawberry: (e.items && parseInt(e.items.strawberry, 10)) || 0,
-                    shine: (e.items && parseInt(e.items.shine, 10)) || 0,
-                    icetea: (e.items && parseInt(e.items.icetea, 10)) || 0
+                    strawberry: Math.max(0, (e.items && parseInt(e.items.strawberry, 10)) || 0),
+                    shine: Math.max(0, (e.items && parseInt(e.items.shine, 10)) || 0),
+                    icetea: Math.max(0, (e.items && parseInt(e.items.icetea, 10)) || 0)
                   },
+                  checked: normalizeChecked(e.checked),
                   status: e.status === 'calling' ? 'calling' : 'waiting'
                 };
               })
@@ -371,6 +449,51 @@
           if (count > 0) parts.push(m.label + ' ' + count);
         });
         return parts.join(' · ');
+      }
+
+      function computeTotals() {
+        var pending = emptyCounts();
+        var reserved = emptyCounts();
+        state.entries.forEach(function (e) {
+          MENU_ITEMS.forEach(function (m) {
+            var count = (e.items && parseInt(e.items[m.key], 10)) || 0;
+            if (count > 0) {
+              reserved[m.key] += count;
+              if (!e.checked || !e.checked[m.key]) {
+                pending[m.key] += count;
+              }
+            }
+          });
+        });
+        var stockLeft = emptyStock();
+        MENU_ITEMS.forEach(function (m) {
+          var limit = state.stock ? state.stock[m.key] : null;
+          if (limit === null || limit === undefined) {
+            stockLeft[m.key] = null;
+          } else {
+            stockLeft[m.key] = Math.max(0, limit - (state.sold[m.key] || 0) - reserved[m.key]);
+          }
+        });
+        return { pending: pending, reserved: reserved, stockLeft: stockLeft };
+      }
+
+      function renderCheckItems(entry, large) {
+        var textCls = large ? 'text-sm lg:text-base' : 'text-xs lg:text-sm';
+        var padCls = large ? 'px-2.5 py-1.5 rounded-xl' : 'px-2 py-1 rounded-lg';
+        return MENU_ITEMS.filter(function (m) {
+          return entry.items && entry.items[m.key] > 0;
+        }).map(function (m) {
+          var isDone = Boolean(entry.checked && entry.checked[m.key]);
+          var boxCls = isDone ? 'blue-fill' : 'surface-muted';
+          var labelCls = isDone
+            ? 'line-through text-[var(--muted-foreground)] opacity-75'
+            : 'text-[var(--foreground)]';
+          var bgCls = isDone ? 'surface-subtle' : (large ? 'surface-card' : 'surface-subtle');
+          return '<button type="button" data-check-id="' + escapeHtml(entry.id) + '" data-check-key="' + m.key + '" class="btn-tap inline-flex items-center gap-1.5 ' + padCls + ' ' + bgCls + ' ' + textCls + ' font-semibold tabular-nums" aria-pressed="' + (isDone ? 'true' : 'false') + '">' +
+            '<span class="w-4 h-4 rounded-md shrink-0 flex items-center justify-center ' + boxCls + '">' + (isDone ? CHECK_ICON : '') + '</span>' +
+            '<span class="' + labelCls + '">' + escapeHtml(m.label) + ' ' + entry.items[m.key] + '</span>' +
+          '</button>';
+        }).join('');
       }
 
       function playChime() {
@@ -429,6 +552,7 @@
         var calling = getCalling();
         var waiting = getWaiting();
         var totalActive = calling.length + waiting.length;
+        var totals = computeTotals();
 
         var statusText = '대기 ' + waiting.length + '팀';
         if (calling.length > 0) {
@@ -437,27 +561,69 @@
         document.getElementById('status-line').textContent = statusText;
         document.getElementById('reg-qty-summary').textContent = fmtOrder(ui.qty);
 
+        // Clamp ui.qty if stock limit was lowered
+        MENU_ITEMS.forEach(function (m) {
+          var left = totals.stockLeft[m.key];
+          if (left !== null && ui.qty[m.key] > left) {
+            ui.qty[m.key] = left;
+          }
+        });
+
         document.getElementById('menu-rows').innerHTML = MENU_ITEMS.map(function (m) {
           var q = ui.qty[m.key] || 0;
+          var left = totals.stockLeft[m.key];
+          var availAfterDraft = left === null ? null : Math.max(0, left - q);
+          var isSoldOut = left === 0;
+          var maxAllowed = left === null ? MAX_QTY : Math.min(MAX_QTY, left);
           var rowBg = q > 0 ? 'blue-soft' : 'surface-card';
+          var opacityCls = isSoldOut ? 'opacity-55' : '';
           var countCls = q > 0 ? 'blue-text font-bold' : 'text-[var(--muted-foreground)] font-medium';
           var plusCls = q > 0 ? 'blue-fill' : 'surface-muted text-[var(--foreground)]';
 
-          return '<div class="row-transition lg:flex-1 rounded-3xl p-4 lg:px-6 lg:py-5 flex items-center justify-between gap-4 ' + rowBg + '">' +
+          var stockMeta = '';
+          if (left !== null) {
+            stockMeta = isSoldOut
+              ? '<div class="text-xs lg:text-sm font-bold text-[var(--error)]">품절</div>'
+              : '<div class="text-xs lg:text-sm font-semibold tabular-nums ' + (availAfterDraft <= 3 ? 'text-[var(--error)]' : 'blue-text') + '">남음 ' + availAfterDraft + '</div>';
+          }
+
+          return '<div class="row-transition lg:flex-1 rounded-3xl p-4 lg:px-6 lg:py-5 flex items-center justify-between gap-4 ' + rowBg + ' ' + opacityCls + '">' +
             '<div class="flex items-center gap-4 lg:gap-5 min-w-0">' +
               MENU_SVG[m.key] +
-              '<span class="text-base sm:text-lg lg:text-2xl font-bold truncate">' + escapeHtml(m.label) + '</span>' +
+              '<div class="min-w-0 space-y-0.5">' +
+                '<div class="text-base sm:text-lg lg:text-2xl font-bold truncate">' + escapeHtml(m.label) + '</div>' +
+                stockMeta +
+              '</div>' +
             '</div>' +
             '<div class="surface-subtle rounded-xl p-1.5 flex items-center gap-1.5 shrink-0">' +
               '<button type="button" data-qty-btn="' + m.key + '" data-delta="-1" class="btn-tap surface-card w-9 h-9 lg:w-11 lg:h-11 rounded-lg text-lg font-semibold leading-none flex items-center justify-center disabled:opacity-30"' + (q <= 0 ? ' disabled' : '') + ' aria-label="' + escapeHtml(m.label) + ' 빼기">−</button>' +
               '<span class="w-8 lg:w-10 text-center text-base lg:text-lg tabular-nums ' + countCls + '">' + q + '</span>' +
-              '<button type="button" data-qty-btn="' + m.key + '" data-delta="1" class="btn-tap w-9 h-9 lg:w-11 lg:h-11 rounded-lg text-lg font-semibold leading-none flex items-center justify-center disabled:opacity-30 ' + plusCls + '"' + (q >= MAX_QTY ? ' disabled' : '') + ' aria-label="' + escapeHtml(m.label) + ' 추가">+</button>' +
+              '<button type="button" data-qty-btn="' + m.key + '" data-delta="1" class="btn-tap w-9 h-9 lg:w-11 lg:h-11 rounded-lg text-lg font-semibold leading-none flex items-center justify-center disabled:opacity-30 ' + plusCls + '"' + (q >= maxAllowed ? ' disabled' : '') + ' aria-label="' + escapeHtml(m.label) + ' 추가">+</button>' +
             '</div>' +
           '</div>';
         }).join('');
 
+        // 3-Column Quantity Summary Strip
+        document.getElementById('qty-summary-strip').innerHTML = MENU_ITEMS.map(function (m) {
+          var pend = totals.pending[m.key] || 0;
+          var done = state.sold[m.key] || 0;
+          var left = totals.stockLeft[m.key];
+          var numCls = pend > 0 ? 'blue-text' : 'text-[var(--muted-foreground)]';
+          var metaParts = ['완료 ' + done];
+          if (left !== null) {
+            metaParts.push(left === 0 ? '품절' : '재고 ' + left);
+          }
+          return '<div class="surface-card rounded-2xl px-3.5 py-3 lg:px-5 lg:py-4 flex flex-col gap-1 min-w-0">' +
+            '<div class="flex items-baseline justify-between gap-2">' +
+              '<span class="text-xs lg:text-sm font-bold text-[var(--muted-foreground)] truncate">' + escapeHtml(m.label) + '</span>' +
+              '<span class="text-2xl lg:text-3xl font-bold tabular-nums leading-none ' + numCls + '">' + pend + '</span>' +
+            '</div>' +
+            '<div class="text-xs font-medium text-[var(--muted-foreground)] tabular-nums truncate">' + escapeHtml(metaParts.join(' · ')) + '</div>' +
+          '</div>';
+        }).join('');
+
         document.getElementById('queue-count').textContent = String(totalActive);
-        document.getElementById('reset-ask-btn').classList.toggle('hidden', ui.confirmReset || totalActive === 0);
+        document.getElementById('reset-ask-btn').classList.toggle('hidden', ui.confirmReset || (totalActive === 0 && totalSelected(state.sold) === 0));
         document.getElementById('reset-confirm-group').classList.toggle('hidden', !ui.confirmReset);
 
         var spotlightEl = document.getElementById('calling-spotlight');
@@ -466,7 +632,7 @@
         if (totalActive === 0) {
           spotlightEl.classList.add('hidden');
           spotlightEl.innerHTML = '';
-          listEl.innerHTML = '<div class="surface-card rounded-3xl h-full min-h-[220px] px-6 py-10 flex flex-col items-center justify-center gap-3 text-center">' +
+          listEl.innerHTML = '<div class="surface-card rounded-3xl h-full min-h-[200px] px-6 py-10 flex flex-col items-center justify-center gap-3 text-center">' +
             EMPTY_SVG +
             '<div class="text-base font-semibold text-[var(--muted-foreground)]">대기 없음</div>' +
           '</div>';
@@ -475,14 +641,17 @@
 
         if (calling.length > 0) {
           spotlightEl.classList.remove('hidden');
-          spotlightEl.innerHTML = '<div class="blue-soft rounded-3xl p-5 lg:p-7 space-y-5">' +
+          spotlightEl.innerHTML = '<div class="blue-soft rounded-3xl p-5 lg:p-6 space-y-5">' +
             calling.map(function (e, idx) {
               var dividerSpace = idx > 0 ? 'pt-4' : '';
               return '<div class="flex flex-wrap items-center justify-between gap-4 ' + dividerSpace + '">' +
-                '<div class="min-w-0 space-y-1">' +
-                  '<div class="text-xs lg:text-sm font-bold blue-text">호출 중</div>' +
-                  '<div class="text-4xl lg:text-5xl xl:text-6xl font-bold tracking-tight tabular-nums leading-none blue-text">' + fmtNum(e.number) + '</div>' +
-                  '<div class="text-sm lg:text-base font-semibold text-[var(--foreground)] tabular-nums pt-1">' + escapeHtml(fmtOrder(e.items)) + '</div>' +
+                '<div class="min-w-0 space-y-2">' +
+                  '<div class="flex flex-wrap items-baseline gap-2.5">' +
+                    '<div class="text-4xl lg:text-5xl font-bold tracking-tight tabular-nums leading-none blue-text">' + fmtNum(e.number) + '</div>' +
+                    (e.name ? '<div class="text-xl lg:text-2xl font-bold text-[var(--foreground)] truncate">' + escapeHtml(e.name) + '</div>' : '') +
+                    '<div class="text-xs lg:text-sm font-bold blue-text">호출 중</div>' +
+                  '</div>' +
+                  '<div class="flex flex-wrap items-center gap-2">' + renderCheckItems(e, true) + '</div>' +
                 '</div>' +
                 '<div class="flex items-center gap-2 shrink-0">' +
                   '<button type="button" data-action="done" data-id="' + escapeHtml(e.id) + '" class="btn-tap btn-success px-4 lg:px-5 py-2.5 lg:py-3 rounded-xl text-sm font-bold hover:opacity-90">완료</button>' +
@@ -497,7 +666,7 @@
         }
 
         if (waiting.length === 0) {
-          listEl.innerHTML = '<div class="surface-card rounded-3xl h-full min-h-[160px] px-6 py-8 flex flex-col items-center justify-center gap-2.5 text-center">' +
+          listEl.innerHTML = '<div class="surface-card rounded-3xl h-full min-h-[150px] px-6 py-8 flex flex-col items-center justify-center gap-2.5 text-center">' +
             EMPTY_SVG +
             '<div class="text-sm font-semibold text-[var(--muted-foreground)]">대기 없음</div>' +
           '</div>';
@@ -507,9 +676,12 @@
         listEl.innerHTML = '<div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5 content-start">' +
           waiting.map(function (e) {
             return '<article class="surface-card row-transition rounded-2xl p-4 lg:p-5 flex items-center justify-between gap-3">' +
-              '<div class="min-w-0 space-y-1">' +
-                '<div class="text-xl lg:text-2xl font-bold tabular-nums leading-tight">' + fmtNum(e.number) + '</div>' +
-                '<div class="text-xs lg:text-sm font-medium text-[var(--muted-foreground)] truncate tabular-nums">' + escapeHtml(fmtOrder(e.items)) + '</div>' +
+              '<div class="min-w-0 space-y-2">' +
+                '<div class="flex items-baseline gap-2 min-w-0">' +
+                  '<span class="text-xl lg:text-2xl font-bold tabular-nums leading-tight shrink-0">' + fmtNum(e.number) + '</span>' +
+                  (e.name ? '<span class="text-sm lg:text-base font-bold text-[var(--foreground)] truncate">' + escapeHtml(e.name) + '</span>' : '') +
+                '</div>' +
+                '<div class="flex flex-wrap items-center gap-1.5">' + renderCheckItems(e, false) + '</div>' +
               '</div>' +
               '<div class="flex items-center gap-2 shrink-0">' +
                 '<button type="button" data-action="call" data-id="' + escapeHtml(e.id) + '" class="btn-tap blue-fill px-4 py-2.5 rounded-xl text-xs lg:text-sm font-bold">호출</button>' +
@@ -521,6 +693,19 @@
       }
 
       function handleQueueAction(e) {
+        var checkBtn = e.target.closest('[data-check-id]');
+        if (checkBtn) {
+          var cid = checkBtn.getAttribute('data-check-id');
+          var ckey = checkBtn.getAttribute('data-check-key');
+          var target = state.entries.find(function (x) { return x.id === cid; });
+          if (!target) return;
+          if (!target.checked) target.checked = { strawberry: false, shine: false, icetea: false };
+          target.checked[ckey] = !target.checked[ckey];
+          saveState();
+          render();
+          return;
+        }
+
         var btn = e.target.closest('[data-action]');
         if (!btn) return;
         var action = btn.getAttribute('data-action');
@@ -528,7 +713,7 @@
         var idx = state.entries.findIndex(function (x) { return x.id === id; });
         if (idx < 0) return;
         var entry = state.entries[idx];
-        var ticket = fmtNum(entry.number);
+        var ticket = fmtNum(entry.number) + (entry.name ? ' ' + entry.name : '');
 
         if (action === 'call') {
           entry.status = 'calling';
@@ -538,6 +723,9 @@
           playChime();
           toast(ticket + ' 재호출');
         } else if (action === 'done') {
+          MENU_ITEMS.forEach(function (m) {
+            state.sold[m.key] = (state.sold[m.key] || 0) + ((entry.items && entry.items[m.key]) || 0);
+          });
           state.entries.splice(idx, 1);
           toast(ticket + ' 완료');
         } else if (action === 'remove') {
@@ -548,13 +736,33 @@
         render();
       }
 
+      function openStockModal() {
+        var fieldsEl = document.getElementById('stock-fields');
+        fieldsEl.innerHTML = MENU_ITEMS.map(function (m) {
+          var val = state.stock[m.key];
+          var inputVal = (val === null || val === undefined) ? '' : String(val);
+          return '<label class="flex items-center justify-between gap-4">' +
+            '<span class="text-sm font-bold shrink-0">' + escapeHtml(m.label) + '</span>' +
+            '<input type="number" min="0" max="999" inputmode="numeric" data-stock-input="' + m.key + '" value="' + escapeHtml(inputVal) + '" placeholder="무제한" class="stock-input surface-subtle w-28 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-right tabular-nums text-[var(--foreground)] placeholder-[var(--muted-foreground)]" />' +
+          '</label>';
+        }).join('');
+        document.getElementById('stock-modal').classList.remove('hidden');
+      }
+
+      function closeStockModal() {
+        document.getElementById('stock-modal').classList.add('hidden');
+      }
+
       function bindEvents() {
         document.getElementById('menu-rows').addEventListener('click', function (e) {
           var btn = e.target.closest('[data-qty-btn]');
           if (!btn || btn.disabled) return;
           var key = btn.getAttribute('data-qty-btn');
           var delta = parseInt(btn.getAttribute('data-delta'), 10);
-          ui.qty[key] = Math.min(MAX_QTY, Math.max(0, (ui.qty[key] || 0) + delta));
+          var totals = computeTotals();
+          var left = totals.stockLeft[key];
+          var maxAllowed = left === null ? MAX_QTY : Math.min(MAX_QTY, left);
+          ui.qty[key] = Math.min(maxAllowed, Math.max(0, (ui.qty[key] || 0) + delta));
           document.getElementById('err-menu').classList.add('hidden');
           render();
         });
@@ -567,28 +775,41 @@
           }
           errEl.classList.add('hidden');
 
+          var nameInput = document.getElementById('input-name');
+          var name = nameInput.value.trim();
           var ahead = getWaiting().length;
           var entry = {
             id: 'w-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
             number: state.nextNumber++,
+            name: name,
             items: {
               strawberry: ui.qty.strawberry || 0,
               shine: ui.qty.shine || 0,
               icetea: ui.qty.icetea || 0
             },
+            checked: { strawberry: false, shine: false, icetea: false },
             status: 'waiting'
           };
           state.entries.push(entry);
-          ui.qty = { strawberry: 0, shine: 0, icetea: 0 };
+          nameInput.value = '';
+          ui.qty = emptyCounts();
           ui.confirmReset = false;
           saveState();
           render();
 
           document.getElementById('ticket-modal-num').textContent = fmtNum(entry.number);
+          var modalNameEl = document.getElementById('ticket-modal-name');
+          if (entry.name) {
+            modalNameEl.textContent = entry.name;
+            modalNameEl.classList.remove('hidden');
+          } else {
+            modalNameEl.textContent = '';
+            modalNameEl.classList.add('hidden');
+          }
           document.getElementById('ticket-modal-menu').textContent = fmtOrder(entry.items);
           document.getElementById('ticket-modal-ahead').textContent = '앞 대기 ' + ahead + '팀';
           document.getElementById('ticket-modal').classList.remove('hidden');
-          toast(fmtNum(entry.number) + ' 등록');
+          toast(fmtNum(entry.number) + (entry.name ? ' ' + entry.name : '') + ' 등록');
         });
 
         document.getElementById('ticket-modal-close').addEventListener('click', function () {
@@ -597,9 +818,41 @@
         document.getElementById('ticket-modal').addEventListener('click', function (e) {
           if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden');
         });
+
+        document.getElementById('open-stock-btn').addEventListener('click', openStockModal);
+        document.getElementById('stock-cancel-btn').addEventListener('click', closeStockModal);
+        document.getElementById('stock-modal').addEventListener('click', function (e) {
+          if (e.target === e.currentTarget) closeStockModal();
+        });
+        document.getElementById('stock-clear-btn').addEventListener('click', function () {
+          document.querySelectorAll('[data-stock-input]').forEach(function (inp) {
+            inp.value = '';
+          });
+        });
+        document.getElementById('stock-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var nextStock = emptyStock();
+          document.querySelectorAll('[data-stock-input]').forEach(function (inp) {
+            var k = inp.getAttribute('data-stock-input');
+            var raw = inp.value.trim();
+            if (raw === '') {
+              nextStock[k] = null;
+            } else {
+              var n = parseInt(raw, 10);
+              nextStock[k] = (!isNaN(n) && n >= 0) ? Math.min(999, n) : null;
+            }
+          });
+          state.stock = nextStock;
+          saveState();
+          closeStockModal();
+          render();
+          toast('재고 저장');
+        });
+
         document.addEventListener('keydown', function (e) {
           if (e.key === 'Escape') {
             document.getElementById('ticket-modal').classList.add('hidden');
+            closeStockModal();
           }
         });
 
@@ -613,6 +866,7 @@
         });
         document.getElementById('reset-yes-btn').addEventListener('click', function () {
           state.entries = [];
+          state.sold = emptyCounts();
           state.nextNumber = 1;
           ui.confirmReset = false;
           saveState();
